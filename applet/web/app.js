@@ -8,6 +8,9 @@
     return document.getElementById(id);
   }
 
+  // Keep API paths RELATIVE: the ZTEPlus console embeds this page behind
+  // /api/v1/rpkg-ui/<id>/ (reverse proxy); absolute '/api/...' would hit the
+  // console origin instead of this plugin. Works for direct access too.
   function api(path, options) {
     var opts = options || {};
     var headers = { Accept: 'application/json' };
@@ -139,14 +142,14 @@
   }
 
   function refresh() {
-    return api('/api/status').then(renderStatus).catch(function (err) {
+    return api('api/status').then(renderStatus).catch(function (err) {
       notice('读取状态失败：' + err.message, 'error');
     });
   }
 
   function loadLogs() {
     var pre = byId('logs-pre');
-    return api('/api/logs').then(function (data) {
+    return api('api/logs').then(function (data) {
       pre.textContent = (data.logs || '').trim() || '暂无日志输出';
     }).catch(function (err) {
       pre.textContent = '读取日志失败：' + err.message;
@@ -156,7 +159,7 @@
   function onSubmit(ev) {
     ev.preventDefault();
     var payload = collectForm();
-    api('/api/settings', { method: 'PUT', body: payload }).then(function (data) {
+    api('api/settings', { method: 'PUT', body: payload }).then(function (data) {
       loaded = false;
       dirty = false;
       if (data.settings) {
@@ -189,7 +192,7 @@
     });
     byId('btn-restart').addEventListener('click', function () {
       notice('正在发送重启请求...', 'ok');
-      api('/api/restart', { method: 'POST' }).then(function () {
+      api('api/restart', { method: 'POST' }).then(function () {
         notice('已请求重启核心。', 'ok');
         setTimeout(refresh, 800);
       }).catch(function (err) {

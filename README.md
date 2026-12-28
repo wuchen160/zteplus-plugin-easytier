@@ -1,4 +1,4 @@
-# zteplus-plugin-easytier（骨架 v0.1.2）
+# zteplus-plugin-easytier（骨架 v0.1.3）
 
 面向 ZTEPlus（RPKG v1）的 EasyTier **客户端侧**组网插件骨架：Go 控制器（纯标准库）托管界面与配置，
 由宿主以 `privileged: true` 启动，拉起官方 EasyTier 客户端二进制（linux/arm64，静态 musl），
@@ -11,6 +11,8 @@
 > `decompress_xz` 覆盖外层 `dst` 导致 `mv` 自移、`exec` 报 `not found`（exit 2）；
 > `scripts/net_up.sh` 在首次尚未配置（无 `easytier0`）时不再让插件启动失败，改由控制器在
 > `easytier-core` 每次启动/停止时调用 `net_up` / `net_down` 钩子。
+> 面板嵌入修复（v0.1.3）：页面脚本改用相对路径 `api/...`，避免在
+> `/api/v1/rpkg-ui/easytier/` 反向代理下把请求发到 ZTEPlus 主控而不是插件自身。
 >
 > 本地离线验证（2026-12-27）：`go vet`、`go test` 全部通过；`GOOS=linux GOARCH=arm64` 交叉编译通过；
 > Windows 控制台程序实跑冒烟测试通过（HTTP 服务、CSP、PUT 校验、TOML 渲染与 net.env 生成）；
