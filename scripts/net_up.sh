@@ -26,8 +26,11 @@ while [ ! -e "/sys/class/net/${DEV}" ] && [ "$i" -lt 6 ]; do
 done
 
 if [ ! -e "/sys/class/net/${DEV}" ]; then
-  echo "easytier net_up: TUN ${DEV} missing after 6s. Check /dev/net/tun and core logs." >&2
-  exit 1
+  # First run has no settings yet, and the TUN only appears after the user
+  # configures a network. Do not fail plugin startup here: the controller
+  # re-runs this hook whenever easytier-core starts and ${DEV} exists.
+  echo "easytier net_up: TUN ${DEV} not present yet; forwarding rules deferred" >&2
+  exit 0
 fi
 
 # Never mutate global /proc/sys/net/ipv4/ip_forward — ZTE firmware keeps it 0

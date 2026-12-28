@@ -79,6 +79,8 @@ type Supervisor struct {
 	reloadCh chan struct{}
 	stopCh   chan struct{}
 	done     chan struct{}
+
+	hookMu sync.Mutex // serializes net_up / net_down hooks
 }
 
 func NewSupervisor(coreBin, runtimeDir string, store *Store) *Supervisor {
@@ -147,7 +149,10 @@ func (s *Supervisor) Snapshot() SupervisorSnapshot {
 	}
 	s.mu.Unlock()
 	snap.CorePresent = fileExists(s.coreBin)
-	snap.TUNPresent = fileExists("/sys/class/net/" + DefaultDevName)
+	// /sys/class/net/<dev> is a directory (symlink), so use os.Stat directly.
+	if _, err := os.Stat("/sys/class/net/" + DefaultDevName); err == nil {
+		snap.TUNPresent = true
+	}
 	snap.ConfigReady = validateSettings(s.store.Get()) == nil
 	return snap
 }
@@ -267,6 +272,8 @@ func (s *Supervisor) loop() {
 		}
 		s.setRunning(cmd.Process.Pid)
 		s.logf("easytier-core 已启动 (pid=%d)", cmd.Process.Pid)
+		// net_up.sh waits for easytier0 itself and is a no-op without TUN.
+		go s.runNetHook("up")
 
 		waitCh := make(chan error, 1)
 		go func() { waitCh <- cmd.Wait() }()
@@ -276,16 +283,19 @@ func (s *Supervisor) loop() {
 			msg := exitMessage(werr)
 			s.setRestart(msg)
 			s.logf("easytier-core 已退出：%s", msg)
+			s.runNetHook("down")
 			if !s.sleep(backoff) {
 				return
 			}
 			backoff = nextBackoff(backoff)
 		case <-s.reloadCh:
 			s.terminate(cmd, waitCh)
+			s.runNetHook("down")
 			s.setStopped("")
 			backoff = time.Second
 		case <-s.stopCh:
 			s.terminate(cmd, waitCh)
+			s.runNetHook("down")
 			s.setStopped("")
 			return
 		}
@@ -332,6 +342,50 @@ func (s *Supervisor) ensureVersion() {
 			s.mu.Unlock()
 		}
 	})
+}
+
+// netHookScript resolves pkg/scripts/net_up.sh or net_down.sh when the host
+// exported RPKG_PKG_DIR (always set for rpkg plugins; skipped in local dev).
+func (s *Supervisor) netHookScript(action string) string {
+	pkg := strings.TrimSpace(os.Getenv("RPKG_PKG_DIR"))
+	if pkg == "" {
+		return ""
+	}
+	name := "net_down.sh"
+	if action == "up" {
+		name = "net_up.sh"
+	}
+	p := filepath.Join(pkg, "scripts", name)
+	if !fileExists(p) {
+		return ""
+	}
+	return p
+}
+
+// runNetHook applies the host net_up/net_down rules around each core start/stop.
+// The host runs net_up once at plugin start, but easytier0 only appears after
+// the core has been configured and started, so the supervisor re-runs the hooks
+// here. Errors are logged, never fatal.
+func (s *Supervisor) runNetHook(action string) {
+	script := s.netHookScript(action)
+	if script == "" {
+		return
+	}
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", script)
+	cmd.Env = append(os.Environ(), "RPKG_RUNTIME_DIR="+s.runtimeDir)
+	out, err := cmd.CombinedOutput()
+	if trimmed := strings.TrimSpace(string(out)); trimmed != "" {
+		s.logs.Write([]byte("net_" + action + ": " + trimmed + "\n"))
+	}
+	if err != nil {
+		s.logf("net_%s hook failed: %v", action, err)
+		return
+	}
+	s.logf("net_%s hook ok", action)
 }
 
 // coreArgs adapts command-line flags to the bundled binary flavour.

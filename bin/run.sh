@@ -62,6 +62,11 @@ extract_xz_once() {
     exit 1
   fi
   want="$(calc_stamp "$src" || true)"
+  # Include the host-provided plugin version so an upgrade with an identically
+  # sized payload (same `size:` stamp) still re-extracts into a reused runtime dir.
+  if [ -n "$want" ] && [ -n "${RPKG_VERSION:-}" ]; then
+    want="${RPKG_VERSION}:${want}"
+  fi
   cur=""
   if [ -f "$stamp" ]; then
     IFS= read -r cur < "$stamp" || cur=""
