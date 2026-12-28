@@ -1,4 +1,4 @@
-# zteplus-plugin-easytier（骨架 v0.1.0）
+# zteplus-plugin-easytier（骨架 v0.1.1）
 
 面向 ZTEPlus（RPKG v1）的 EasyTier **客户端侧**组网插件骨架：Go 控制器（纯标准库）托管界面与配置，
 由宿主以 `privileged: true` 启动，拉起官方 EasyTier 客户端二进制（linux/arm64，静态 musl），

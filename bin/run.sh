@@ -15,24 +15,40 @@ mkdir -p "${RUNTIME_DIR}" "${DATA_DIR}"
 export GOMEMLIMIT="${GOMEMLIMIT:-18MiB}"
 export GOMAXPROCS="${GOMAXPROCS:-1}"
 
+# NOTE: POSIX sh functions share globals (busybox ash has no `local` here), so
+# helpers below deliberately use their own prefixed variables. A previous
+# version reused `dst` inside decompress_xz, which clobbered the caller's dst
+# and turned `mv -f "$tmp" "$dst"` into a no-op (exec then reported "not found").
 calc_stamp() {
-  for sum in sha256sum cksum md5sum; do
-    if line="$("$sum" < "$1" 2>/dev/null)" && [ -n "$line" ]; then
-      printf '%s\n' "${line%% *}"
+  for sum_cmd in sha256sum cksum md5sum; do
+    if sum_line="$("$sum_cmd" < "$1" 2>/dev/null)" && [ -n "$sum_line" ]; then
+      printf '%s\n' "${sum_line%% *}"
       return 0
     fi
   done
+  for sum_cmd in sha256sum cksum md5sum; do
+    if sum_line="$(busybox "$sum_cmd" < "$1" 2>/dev/null)" && [ -n "$sum_line" ]; then
+      printf '%s\n' "${sum_line%% *}"
+      return 0
+    fi
+  done
+  # Last resort: payload size still lets an unchanged payload skip extraction.
+  if sum_line="$(wc -c < "$1" 2>/dev/null)" && [ -n "$sum_line" ]; then
+    printf 'size:%s\n' "$sum_line"
+    return 0
+  fi
   return 1
 }
 
 decompress_xz() {
-  src="$1"
-  dst="$2"
-  if command -v xzcat >/dev/null 2>&1; then xzcat "$src" > "$dst" 2>/dev/null && return 0; fi
-  if command -v xz >/dev/null 2>&1; then xz -dc "$src" > "$dst" 2>/dev/null && return 0; fi
-  if command -v busybox >/dev/null 2>&1; then busybox xzcat "$src" > "$dst" 2>/dev/null && return 0; fi
-  if [ -x /lxc/lxclower/bin/busybox ]; then /lxc/lxclower/bin/busybox xzcat "$src" > "$dst" 2>/dev/null && return 0; fi
-  if [ -x /bin/busybox ]; then /bin/busybox xzcat "$src" > "$dst" 2>/dev/null && return 0; fi
+  dec_in="$1"
+  dec_out="$2"
+  if command -v xzcat >/dev/null 2>&1; then xzcat "$dec_in" > "$dec_out" 2>/dev/null && [ -s "$dec_out" ] && return 0; fi
+  if command -v busybox >/dev/null 2>&1; then busybox xzcat "$dec_in" > "$dec_out" 2>/dev/null && [ -s "$dec_out" ] && return 0; fi
+  if [ -x /lxc/lxclower/bin/busybox ]; then /lxc/lxclower/bin/busybox xzcat "$dec_in" > "$dec_out" 2>/dev/null && [ -s "$dec_out" ] && return 0; fi
+  if [ -x /bin/busybox ]; then /bin/busybox xzcat "$dec_in" > "$dec_out" 2>/dev/null && [ -s "$dec_out" ] && return 0; fi
+  # busybox 1.17's `xz -dc` truncates some payloads, so keep it as the last resort.
+  if command -v xz >/dev/null 2>&1; then xz -dc "$dec_in" > "$dec_out" 2>/dev/null && [ -s "$dec_out" ] && return 0; fi
   return 1
 }
 
@@ -62,6 +78,11 @@ extract_xz_once() {
   fi
   chmod 0755 "$tmp"
   mv -f "$tmp" "$dst"
+  if [ ! -x "$dst" ]; then
+    rm -f "$dst"
+    echo "easytier: failed to install ${dst}" >&2
+    exit 1
+  fi
   if [ -n "$want" ]; then
     printf '%s\n' "$want" > "${stamp}.tmp.$$"
     mv -f "${stamp}.tmp.$$" "$stamp"

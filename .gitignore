@@ -8,3 +8,5 @@ bin/easytier-ui.xz
 bin/easytier-core
 bin/easytier-core.xz
 data/
+__pycache__/
+*.pyc
