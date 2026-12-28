@@ -1,0 +1,41 @@
+Third-party licenses and notices
+================================
+
+1. EasyTier (bundled executable: bin/easytier-core or bin/easytier-core.xz)
+----------------------------------------------------------------------------
+- Upstream project : https://github.com/EasyTier/EasyTier
+- Bundled version : v2.7.2, target aarch64-unknown-linux-musl
+- Source archive  : https://github.com/EasyTier/EasyTier/tree/v2.7.2
+- License          : GNU Lesser General Public License v3.0 (LGPL-3.0)
+- License text     : https://github.com/EasyTier/EasyTier/blob/v2.7.2/LICENSE
+
+Variant "full" (asset bin/easytier-core):
+- Release asset : easytier-linux-aarch64-v2.7.2.zip (member easytier-core)
+- Unmodified official binary (UPX-packed by upstream, 6,275,412 bytes).
+
+Variant "mini" (default, asset bin/easytier-core.xz, extracted to easytier-core at startup):
+- Release asset : https://github.com/EasyTier/easytier-mini/releases/download/v2.7.2/easytier-mini-linux-aarch64-v2.7.2.zip
+- Build source  : https://github.com/EasyTier/EasyTier/tree/v2.7.2/easytier-contrib/easytier-mini
+- Unmodified official binary (5,395,664 bytes) compressed byte-for-byte with xz.
+
+The bundled EasyTier binary is redistributed unmodified from the official
+upstream release asset. It is executed as a separate process and is not linked
+with the plugin controller (easytier-ui).
+
+Todo before any public release: attach the full LGPL-3.0 license text (copy the
+upstream LICENSE file into this notice or alongside it) and keep the source
+archive link and build description current, as required by LGPL-3.0 for
+redistributing an unmodified binary.
+
+2. Go standard library (compiled into easytier-ui)
+--------------------------------------------------
+- License : BSD-3-Clause
+- See https://go.dev/LICENSE for the full text.
+
+3. ZTEPlus plugin runtime conventions
+-------------------------------------
+- Reference implementation studied: zteplus-plugin-tailscale (MIT)
+  https://github.com/MiohalationM/zteplus-plugin-tailscale
+- The net_up.sh / net_down.sh / br0_fwd.sh hook patterns and manifest fields
+  follow ZTEPlus RPKG v1 documentation:
+  https://github.com/MiohalationM/zteplus/blob/main/docs/design/RPKG-V1.md

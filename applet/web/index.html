@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EasyTier 异地组网</title>
+  <link rel="stylesheet" href="/api/v1/rpkg-sdk/theme.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="/api/v1/rpkg-sdk/bridge.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="et-root">
+    <section class="card">
+      <div class="et-head">
+        <div>
+          <h1>EasyTier 异地组网</h1>
+          <p class="et-muted">去中心化组网、子网代理与出口节点；内核 TUN 接入，只做接口级转发，不改全局 ip_forward。</p>
+        </div>
+        <div class="et-actions">
+          <span id="state-badge" class="badge muted">读取中</span>
+          <button id="btn-refresh" class="btn" type="button">刷新</button>
+          <button id="btn-restart" class="btn primary" type="button">重启核心</button>
+        </div>
+      </div>
+
+      <div class="et-metrics">
+        <div class="et-metric-line">
+          <small>虚拟 IPv4</small>
+          <strong id="metric-ip" class="et-mono">-</strong>
+        </div>
+        <div class="et-metric-line">
+          <small>网络名称</small>
+          <strong id="metric-net">-</strong>
+        </div>
+        <div class="et-metric-line">
+          <small>引导节点</small>
+          <strong id="metric-peers">-</strong>
+        </div>
+        <div class="et-metric-line">
+          <small>TUN 设备</small>
+          <strong id="metric-tun">-</strong>
+        </div>
+        <div class="et-metric-line">
+          <small>核心版本</small>
+          <strong id="core-version" class="et-mono">-</strong>
+        </div>
+      </div>
+
+      <div id="error-box" class="et-hint" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2>网络与节点</h2>
+      <p class="et-muted">保存后核心自动按新配置重启；网络名称、网络密钥与虚拟网段需与所有对端一致。</p>
+      <div id="notice" class="et-hint et-notice" hidden></div>
+
+      <form id="settings-form" class="et-form" autocomplete="off">
+        <div class="et-grid">
+          <label>
+            <span>实例名称（instance_name）</span>
+            <input id="opt-instance" type="text" maxlength="63" placeholder="default" spellcheck="false">
+          </label>
+          <label>
+            <span>设备名称（hostname）</span>
+            <input id="opt-hostname" type="text" maxlength="63" placeholder="zteplus-easytier" spellcheck="false">
+          </label>
+          <label>
+            <span>网络名称（network_name）</span>
+            <input id="opt-network-name" type="text" maxlength="128" placeholder="例如：home" spellcheck="false">
+          </label>
+          <label>
+            <span>网络密钥（network_secret）</span>
+            <input id="opt-network-secret" type="password" maxlength="256" autocomplete="new-password" spellcheck="false">
+          </label>
+          <label>
+            <span>虚拟 IPv4（CIDR，如 10.126.126.10/24）</span>
+            <input id="opt-ipv4" type="text" placeholder="10.126.126.10/24" spellcheck="false">
+          </label>
+          <label>
+            <span>MTU（576–1500，默认 1380）</span>
+            <input id="opt-mtu" type="number" min="576" max="1500" step="1" placeholder="1380">
+          </label>
+        </div>
+
+        <label>
+          <span>监听地址（每行一个，默认 tcp/udp 0.0.0.0:11010）</span>
+          <textarea id="opt-listeners" rows="2" spellcheck="false" placeholder="tcp://0.0.0.0:11010&#10;udp://0.0.0.0:11010"></textarea>
+        </label>
+
+        <label>
+          <span>引导节点 peers（每行一个 URI，如 udp://public.easytier.top:11010）</span>
+          <textarea id="opt-peers" rows="3" spellcheck="false" placeholder="udp://public.easytier.top:11010"></textarea>
+        </label>
+
+        <div class="et-grid">
+          <label>
+            <span>子网代理 CIDR（每行一个 IPv4 网段，不能包含 0.0.0.0/0）</span>
+            <textarea id="opt-proxy-cidrs" rows="2" spellcheck="false" placeholder="192.168.5.0/24"></textarea>
+          </label>
+          <label>
+            <span>出口节点 IP（每行一个，可选）</span>
+            <textarea id="opt-exit-nodes" rows="2" spellcheck="false" placeholder="10.126.126.1"></textarea>
+          </label>
+        </div>
+
+        <div class="et-grid">
+          <label class="et-check">
+            <input id="opt-exit-node" type="checkbox">
+            <span>允许作为出口节点（enable_exit_node）</span>
+          </label>
+          <label class="et-check">
+            <input id="opt-private-mode" type="checkbox">
+            <span>私有模式（private_mode，拒绝陌生网络中继）</span>
+          </label>
+          <label class="et-check">
+            <input id="opt-latency-first" type="checkbox">
+            <span>延迟优先选路（latency_first）</span>
+          </label>
+          <label class="et-check">
+            <input id="opt-disable-p2p" type="checkbox">
+            <span>禁用 P2P 直连（disable_p2p）</span>
+          </label>
+        </div>
+
+        <div class="et-foot">
+          <span class="et-muted">不启用 accept_dns / Magic DNS，避免改写路由器 /etc/resolv.conf 与 ZTEPlus 加密 DNS 冲突。</span>
+          <button id="btn-save" class="btn primary" type="submit">保存并应用</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <details id="logs-details">
+        <summary>运行日志（最近 64 KiB 内存日志，密钥已脱敏）</summary>
+        <div class="et-foot">
+          <span class="et-muted">日志只驻留内存，不写入闪存。</span>
+          <button id="btn-refresh-logs" class="btn" type="button">刷新日志</button>
+        </div>
+        <pre id="logs-pre" class="et-logs et-mono">展开后自动读取...</pre>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

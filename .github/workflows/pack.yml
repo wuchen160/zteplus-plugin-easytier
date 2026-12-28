@@ -1,0 +1,37 @@
+name: Pack
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [mini, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          # 用最新稳定 Go：控制器只要求 go 1.24，构建 rpkg 还需要满足 zteplus 主仓的 go.mod（可能更新）
+          go-version: stable
+      - name: Show toolchain versions
+        run: |
+          go version
+          xz --version | head -1
+          python3 --version
+          git --version
+      - name: Build, pack and verify (${{ matrix.variant }})
+        env:
+          EASYTIER_VARIANT: ${{ matrix.variant }}
+        run: bash pack.sh "easytier-arm64-${{ matrix.variant }}.rpkg"
+      - name: Upload .rpkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: easytier-arm64-${{ matrix.variant }}
+          path: easytier-arm64-${{ matrix.variant }}.rpkg
+          if-no-files-found: error

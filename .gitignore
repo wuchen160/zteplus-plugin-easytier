@@ -1,0 +1,10 @@
+# build outputs
+*.rpkg
+*.key
+*.pub
+.zteplus-src/
+bin/easytier-ui
+bin/easytier-ui.xz
+bin/easytier-core
+bin/easytier-core.xz
+data/

@@ -1,0 +1,133 @@
+/* Structural styles only; colours and typography come from the host theme.css
+   (/api/v1/rpkg-sdk/theme.css) when running inside ZTEPlus. */
+
+.et-root {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.et-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.et-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.et-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.et-metric-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 4px;
+}
+
+.et-metric-line small {
+  opacity: 0.72;
+}
+
+.et-metric-line strong {
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.et-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.et-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.et-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.et-form label.et-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.et-form input[type="text"],
+.et-form input[type="password"],
+.et-form input[type="number"],
+.et-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.et-form textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.et-muted {
+  opacity: 0.72;
+}
+
+.et-mono {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.et-hint {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-left: 2px solid rgba(138, 106, 31, 0.7);
+  font-size: 13px;
+}
+
+.et-notice {
+  border-left-color: rgba(63, 107, 72, 0.8);
+}
+
+.et-logs {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 4px;
+  margin: 8px 0 0;
+}
+
+.et-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}

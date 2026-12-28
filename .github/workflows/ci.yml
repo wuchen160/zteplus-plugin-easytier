@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Go fmt, vet and tests
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 ./...
+      - name: Cross-compile linux/arm64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
+      - name: Check shell and web scripts
+        run: |
+          for s in bin/*.sh scripts/*.sh; do
+            if [ -f "$s" ]; then sh -n "$s"; fi
+          done
+          bash -n pack.sh
+          node --check applet/web/app.js
+      - name: Check manifest JSON
+        run: python3 -m json.tool manifest.json > /dev/null
