@@ -274,12 +274,15 @@ func (s *Supervisor) loop() {
 		s.logf("easytier-core 已启动 (pid=%d)", cmd.Process.Pid)
 		// net_up.sh waits for easytier0 itself and is a no-op without TUN.
 		go s.runNetHook("up")
+		syncCtx, stopSync := context.WithCancel(context.Background())
+		go s.policySyncLoop(syncCtx)
 
 		waitCh := make(chan error, 1)
 		go func() { waitCh <- cmd.Wait() }()
 
 		select {
 		case werr := <-waitCh:
+			stopSync()
 			msg := exitMessage(werr)
 			s.setRestart(msg)
 			s.logf("easytier-core 已退出：%s", msg)
@@ -289,11 +292,13 @@ func (s *Supervisor) loop() {
 			}
 			backoff = nextBackoff(backoff)
 		case <-s.reloadCh:
+			stopSync()
 			s.terminate(cmd, waitCh)
 			s.runNetHook("down")
 			s.setStopped("")
 			backoff = time.Second
 		case <-s.stopCh:
+			stopSync()
 			s.terminate(cmd, waitCh)
 			s.runNetHook("down")
 			s.setStopped("")
@@ -386,6 +391,51 @@ func (s *Supervisor) runNetHook(action string) {
 		return
 	}
 	s.logf("net_%s hook ok", action)
+}
+
+func (s *Supervisor) policySyncScript() string {
+	pkg := strings.TrimSpace(os.Getenv("RPKG_PKG_DIR"))
+	if pkg == "" {
+		return ""
+	}
+	p := filepath.Join(pkg, "scripts", "policy_sync.sh")
+	if !fileExists(p) {
+		return ""
+	}
+	return p
+}
+
+// policySyncLoop mirrors the core's current TUN routes into the policy table
+// used for LAN -> peer proxy CIDR traffic (see scripts/policy_sync.sh). Peer
+// proxy routes appear/change after the core starts, so net_up's single run is
+// not enough; re-sync every few seconds while this core instance is alive.
+func (s *Supervisor) policySyncLoop(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.runPolicySync()
+		}
+	}
+}
+
+func (s *Supervisor) runPolicySync() {
+	script := s.policySyncScript()
+	if script == "" {
+		return
+	}
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", script)
+	cmd.Env = append(os.Environ(), "RPKG_RUNTIME_DIR="+s.runtimeDir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		s.logf("policy_sync failed: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
 }
 
 // coreArgs adapts command-line flags to the bundled binary flavour.

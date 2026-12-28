@@ -1,4 +1,4 @@
-# zteplus-plugin-easytier（骨架 v0.1.3）
+# zteplus-plugin-easytier（骨架 v0.1.4）
 
 面向 ZTEPlus（RPKG v1）的 EasyTier **客户端侧**组网插件骨架：Go 控制器（纯标准库）托管界面与配置，
 由宿主以 `privileged: true` 启动，拉起官方 EasyTier 客户端二进制（linux/arm64，静态 musl），
@@ -13,6 +13,10 @@
 > `easytier-core` 每次启动/停止时调用 `net_up` / `net_down` 钩子。
 > 面板嵌入修复（v0.1.3）：页面脚本改用相对路径 `api/...`，避免在
 > `/api/v1/rpkg-ui/easytier/` 反向代理下把请求发到 ZTEPlus 主控而不是插件自身。
+> 局域网设备访问远程子网（v0.1.4）：`policy_sync.sh` 把 easytier0 上的代理路由镜像到专用表 91，
+> 并在双 WAN 负载均衡的 fwmark 规则之前为 `iif br0` 增加 `pref 40` 查表规则（否则局域网来源的
+> 包会被原厂策略路由直接送 WAN）；控制器在核心运行期间每 5 秒同步一次，停止时 `net_down` 清理；
+> `FWD` 链同时显式放行 `br0 -> easytier0` 的新建连接。
 >
 > 本地离线验证（2026-12-27）：`go vet`、`go test` 全部通过；`GOOS=linux GOARCH=arm64` 交叉编译通过；
 > Windows 控制台程序实跑冒烟测试通过（HTTP 服务、CSP、PUT 校验、TOML 渲染与 net.env 生成）；

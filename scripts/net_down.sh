@@ -21,4 +21,9 @@ fi
 
 SCRIPT_DIR="${0%/*}"
 if [ "${SCRIPT_DIR}" = "$0" ]; then SCRIPT_DIR="."; fi
+
+if [ -f "${SCRIPT_DIR}/policy_sync.sh" ]; then
+  sh "${SCRIPT_DIR}/policy_sync.sh" clean || true
+fi
+
 exec sh "${SCRIPT_DIR}/br0_fwd.sh" easytier down

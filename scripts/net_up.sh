@@ -67,7 +67,8 @@ iptables -t filter -I INPUT 1 -i "${DEV}" -j "${IN_CHAIN}"
 iptables -t filter -N "${FWD_CHAIN}" 2>/dev/null || true
 iptables -t filter -F "${FWD_CHAIN}"
 iptables -t filter -A "${FWD_CHAIN}" -i "${DEV}" -o "${LAN_BR}" -j ACCEPT
-iptables -t filter -A "${FWD_CHAIN}" -i "${LAN_BR}" -o "${DEV}" -m state --state RELATED,ESTABLISHED -j ACCEPT
+# LAN devices may also initiate connections to peer proxy CIDRs (remote LANs).
+iptables -t filter -A "${FWD_CHAIN}" -i "${LAN_BR}" -o "${DEV}" -j ACCEPT
 iptables -t filter -A "${FWD_CHAIN}" -i "${DEV}" -j ACCEPT
 iptables -t filter -A "${FWD_CHAIN}" -o "${DEV}" -m state --state RELATED,ESTABLISHED -j ACCEPT
 while iptables -t filter -D FORWARD -j "${FWD_CHAIN}" 2>/dev/null; do :; done
@@ -93,3 +94,9 @@ if [ -n "$NAT_CIDR" ]; then
 fi
 while iptables -t nat -D POSTROUTING -j "${NAT_CHAIN}" 2>/dev/null; do :; done
 iptables -t nat -I POSTROUTING 1 -j "${NAT_CHAIN}"
+
+# Policy routing so LAN devices can reach peer-advertised proxy CIDRs despite
+# stock dual-WAN fwmark routing (see policy_sync.sh). Best effort only.
+if [ -f "${SCRIPT_DIR}/policy_sync.sh" ]; then
+  sh "${SCRIPT_DIR}/policy_sync.sh" || echo "easytier net_up: policy_sync failed" >&2
+fi
