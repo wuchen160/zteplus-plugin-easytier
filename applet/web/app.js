@@ -64,6 +64,8 @@
     secret.value = '';
     secret.placeholder = s.network_secret_set ? '已设置，留空表示保持不变' : '请输入与对端一致的网络密钥';
     byId('opt-ipv4').value = s.ipv4 || '';
+    byId('opt-dhcp').checked = !!s.dhcp;
+    byId('opt-ipv4').disabled = !!s.dhcp;
     byId('opt-mtu').value = s.mtu || 1380;
     byId('opt-listeners').value = joinLines(s.listeners);
     byId('opt-peers').value = joinLines(s.peers);
@@ -91,6 +93,7 @@
       network_name: byId('opt-network-name').value.trim(),
       network_secret: byId('opt-network-secret').value,
       ipv4: byId('opt-ipv4').value.trim(),
+      dhcp: byId('opt-dhcp').checked,
       mtu: parseInt(byId('opt-mtu').value, 10) || 0,
       listeners: splitField('opt-listeners'),
       peers: splitField('opt-peers'),
@@ -117,7 +120,7 @@
     }
 
     var s = st.settings || {};
-    setText('metric-ip', s.ipv4 || '-');
+    setText('metric-ip', s.dhcp ? 'DHCP 自动获取' : (s.ipv4 || '-'));
     setText('metric-net', s.network_name || '-');
     var peers = s.peers || [];
     setText('metric-peers', peers.length ? (peers.length + ' 个引导节点') : '未配置');
@@ -200,6 +203,11 @@
       });
     });
     byId('btn-refresh-logs').addEventListener('click', loadLogs);
+    byId('opt-dhcp').addEventListener('change', function () {
+      var on = byId('opt-dhcp').checked;
+      byId('opt-ipv4').disabled = on;
+      if (on) { byId('opt-ipv4').value = ''; }
+    });
     details.addEventListener('toggle', function () {
       if (details.open) {
         loadLogs();

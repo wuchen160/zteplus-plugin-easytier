@@ -28,6 +28,7 @@ type Settings struct {
 	NetworkName    string   `json:"network_name"`
 	NetworkSecret  string   `json:"network_secret"`
 	IPv4           string   `json:"ipv4"`
+	DHCP           bool     `json:"dhcp"`
 	Peers          []string `json:"peers"`
 	Listeners      []string `json:"listeners"`
 	ProxyCIDRs     []string `json:"proxy_cidrs"`
@@ -155,9 +156,14 @@ func validateSettings(s Settings) error {
 	if !isHostToken(s.Hostname) || len(s.Hostname) > 63 {
 		return errors.New("设备名称仅允许字母、数字、点、短横线和下划线（最长 63 字节）")
 	}
-	ip, _, err := net.ParseCIDR(s.IPv4)
-	if err != nil || ip == nil || ip.To4() == nil {
-		return fmt.Errorf("虚拟 IPv4 地址（CIDR，如 10.126.126.10/24）无效：%q", s.IPv4)
+	if s.DHCP {
+		// EasyTier DHCP (`dhcp = true`) assigns the virtual IPv4 from the
+		// network pool; a static address is neither required nor used.
+	} else {
+		ip, _, err := net.ParseCIDR(s.IPv4)
+		if err != nil || ip == nil || ip.To4() == nil {
+			return fmt.Errorf("虚拟 IPv4 地址（CIDR，如 10.126.126.10/24）无效：%q（或勾选 DHCP 自动获取）", s.IPv4)
+		}
 	}
 	for _, p := range s.Peers {
 		u, err := url.Parse(p)

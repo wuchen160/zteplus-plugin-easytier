@@ -1,4 +1,4 @@
-# zteplus-plugin-easytier（v0.1.5）
+# zteplus-plugin-easytier（v0.1.6）
 
 > 本插件使用 TeleAgent 开发（DeepSeek Flash 模型），基于开源项目 [EasyTier](https://github.com/EasyTier/EasyTier)（v2.7.2，LGPL-3.0）开发。
 > 插件本体（控制器/页面/脚本）为独立实现，不修改 EasyTier 源码，仅随包分发未修改的官方 arm64 内核二进制。
@@ -72,7 +72,7 @@ full：easytier-core -c <runtime>/easytier.toml --console-log-level info --rpc-p
 | 页面字段 | TOML |
 | --- | --- |
 | 实例名称 / 设备名称 | `instance_name` / `hostname` |
-| 虚拟 IPv4 | `ipv4 = "10.126.126.10/24"`（必须带前缀） |
+| 虚拟 IPv4 | 静态：`ipv4 = "10.126.126.10/24"`（必须带前缀）；DHCP：`dhcp = true`（页面勾选「DHCP 自动获取」，由 EasyTier 网络自动分配，与官方客户端一致） |
 | 监听地址 | `listeners = ["tcp://0.0.0.0:11010", "udp://0.0.0.0:11010"]` |
 | 网络名称 / 网络密钥 | `[network_identity] network_name / network_secret` |
 | 引导节点 | 每个 `[[peer]] uri = "udp://..."` |
@@ -81,8 +81,10 @@ full：easytier-core -c <runtime>/easytier.toml --console-log-level info --rpc-p
 | MTU、出口节点开关、私有模式、延迟优先、禁用 P2P | `[flags]` 下 `mtu`、`enable_exit_node`、`private_mode`、`latency_first`、`disable_p2p` |
 | 固定写入 | `[flags] dev_name = "easytier0"`、`no_tun = false`、`accept_dns = false` |
 
-- 字段名依据 EasyTier v2.7.2 源码：`easytier-core/src/config/toml.rs`（`Config` 结构）与
-  `easytier-proto/proto/common.proto`（`Flags`）。
+- 字段名依据 EasyTier v2.7.2 源码：`easytier-core/src/config/toml.rs`（`Config` 结构）、
+  `easytier-core/src/config/dhcp.rs`（`dhcp` 接受 bool 或可用 IPv4 CIDR）与 `easytier-proto/proto/common.proto`（`Flags`）。
+- **DHCP**：上游 v2.7.2 支持 `dhcp = true` 自动分配虚拟 IPv4（`easytier-mini` 已编入 `dhcp-ipv4` feature）；
+  勾选 DHCP 时控制器不写静态 `ipv4`，`net.env` 的 `VIRTUAL_CIDR` 留空（对应的虚拟网段 MASQUERADE 规则跳过）。
 - **不启用 `accept_dns` / Magic DNS**，避免改写 `/etc/resolv.conf` 与 ZTEPlus 加密 DNS（`:1054`）冲突。
 - 控制器同时写出只读数据文件 `$RPKG_RUNTIME_DIR/net.env`（`VIRTUAL_CIDR=` / `LAN_CIDR=` / `DEV_NAME=`）
   供 `net_up.sh` 做可选 MASQUERADE；脚本只读该文件，不 `source` 执行。

@@ -96,6 +96,32 @@ func TestValidateSettings(t *testing.T) {
 	}
 }
 
+func TestDHCPConfig(t *testing.T) {
+	s := DefaultSettings()
+	s.NetworkName = "home"
+	s.NetworkSecret = "secret"
+	s.DHCP = true
+	s.IPv4 = ""
+	if err := validateSettings(s); err != nil {
+		t.Fatalf("dhcp settings should validate without static ipv4: %v", err)
+	}
+	out := RenderTOML(s)
+	if !strings.Contains(out, "dhcp = true\n") {
+		t.Fatalf("RenderTOML missing dhcp flag:\n%s", out)
+	}
+	if strings.Contains(out, "ipv4 = ") {
+		t.Fatalf("RenderTOML should not emit static ipv4 in DHCP mode:\n%s", out)
+	}
+	env := RenderNetEnv(s, "192.168.5.0/24")
+	if !strings.Contains(env, "VIRTUAL_CIDR=\n") {
+		t.Fatalf("unexpected net.env for DHCP:\n%s", env)
+	}
+	s.DHCP = false
+	if err := validateSettings(s); err == nil {
+		t.Fatalf("empty ipv4 without DHCP should still fail validation")
+	}
+}
+
 func TestStoreKeepsExistingSecretWhenBlank(t *testing.T) {
 	dir := t.TempDir()
 	st, err := NewStore(dir, "192.168.5.1")

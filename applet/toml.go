@@ -22,7 +22,13 @@ func RenderTOML(s Settings) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "instance_name = %s\n", strconv.Quote(s.InstanceName))
 	fmt.Fprintf(&b, "hostname = %s\n", strconv.Quote(s.Hostname))
-	fmt.Fprintf(&b, "ipv4 = %s\n", strconv.Quote(s.IPv4))
+	if s.DHCP {
+		// EasyTier v2 config: `dhcp = true` asks the network to assign the
+		// virtual IPv4; static `ipv4` is ignored by the core when dhcp is on.
+		b.WriteString("dhcp = true\n")
+	} else {
+		fmt.Fprintf(&b, "ipv4 = %s\n", strconv.Quote(s.IPv4))
+	}
 	fmt.Fprintf(&b, "listeners = %s\n", tomlStringArray(s.Listeners))
 	if len(s.ExitNodes) > 0 {
 		fmt.Fprintf(&b, "exit_nodes = %s\n", tomlStringArray(s.ExitNodes))
@@ -63,8 +69,14 @@ func networkCIDR(hostCIDR string) string {
 }
 
 // RenderNetEnv publishes read-only data for net_up.sh / net_down.sh hooks.
+// In DHCP mode the virtual subnet is unknown at render time, so VIRTUAL_CIDR
+// stays empty and net_up.sh skips the virtual-peer MASQUERADE rule.
 func RenderNetEnv(s Settings, lanCIDR string) string {
-	return "VIRTUAL_CIDR=" + networkCIDR(s.IPv4) + "\n" +
+	virtualCIDR := ""
+	if !s.DHCP {
+		virtualCIDR = networkCIDR(s.IPv4)
+	}
+	return "VIRTUAL_CIDR=" + virtualCIDR + "\n" +
 		"LAN_CIDR=" + lanCIDR + "\n" +
 		"DEV_NAME=" + DefaultDevName + "\n"
 }
