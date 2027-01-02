@@ -7,9 +7,9 @@
 由宿主以 `privileged: true` 启动，拉起官方 EasyTier 客户端二进制（linux/arm64，静态 musl），
 通过 `net_up.sh` / `net_down.sh` 只做接口级转发与本次插件专属的 iptables 链。
 
-> 状态：**已在 ZTEPlus 2.3.7 真机完成端到端验证**（BE5100 Pro+ / SR7110，2026-12-28）。
+> 状态：**已在 ZTEPlus 2.3.7 / 2.4.7 真机完成端到端验证**（BE5100 Pro+ / SR7110）。
 >
-> 真机验证记录（2026-12-28，BE5100 Pro+ / SR7110，ZTEPlus 2.3.7）：
+> 真机验证记录（BE5100 Pro+ / SR7110，ZTEPlus 2.3.7 及升级后的 2.4.7）：
 > - 插件安装 → 启动 → 面板保存配置 → 核心/TUN 拉起 → 转发规则下发 → 对端建连全链路通过；
 > - 修复 `bin/run.sh` 中 `decompress_xz` 覆盖外层 `dst` 导致 `mv` 自移、`exec` 报 `not found`（exit 2）；
 > - `scripts/net_up.sh` 在首次尚未配置（无 `easytier0`）时不再让插件启动失败，改由控制器在
@@ -22,6 +22,10 @@
 >   `FWD` 链同时显式放行 `br0 -> easytier0` 的新建连接；
 > - 实测：手机（同一虚拟网络）经虚拟网访问路由器 LAN 管理地址与远程节点的子网代理网段均通；
 >   路由器下 LAN 设备访问远程网段主机 0% 丢包、往返约 7–10 ms；路由器重启后按已保存配置自动恢复。
+> - DHCP 虚拟 IPv4（v0.1.6，2027-01-02，ZTEPlus 2.4.7）：页面勾选「使用 DHCP 自动获取虚拟 IPv4」保存 →
+>   运行时 TOML 写入 `dhcp = true`（无静态 `ipv4`）→ 核心日志出现
+>   `dhcp ip changed old=None new=Some(10.126.126.x/24)`，`easytier0` 自动获得虚拟 IP；
+>   代理路由与策略表 91 自动跟随新地址，NAT 链按设计为空；对端 3 节点在线（3–26 ms）。
 >
 > 本地离线验证：`go vet`、`go test` 全部通过；`GOOS=linux GOARCH=arm64` 交叉编译通过；
 > `tools/verify_rpkg.py` 校验通过（mini 包 4.0 MiB）；GitHub Actions `CI` 通过。
